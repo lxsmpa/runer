@@ -438,10 +438,6 @@ Herramientas
 <div class="card" style="margin-bottom:20px;">
 <h2>Opciones</h2>
 <div class="options-compact">
-<label class="opt-item" for="includeIva">
-<div class="opt-label"><span class="opt-label-main">Facturar</span><span class="opt-label-sub">Incluir IVA</span></div>
-<span class="switch"><input type="checkbox" id="includeIva" checked><span class="slider-sw"></span></span>
-</label>
 <label class="opt-item" for="includeIvaTotal">
 <div class="opt-label"><span class="opt-label-main">IVA en Total</span><span class="opt-label-sub">Sumar al total</span></div>
 <span class="switch"><input type="checkbox" id="includeIvaTotal" checked><span class="slider-sw"></span></span>
@@ -856,6 +852,7 @@ tipoSociedad:document.getElementById(`tipoSociedad_${i}`)?.value.trim()||'',
 descripcionDocumento:document.getElementById(`descDoc_${i}`)?.value||'',
 numHojas:parseInt(document.getElementById(`hojas_${i}`)?.value)||1,
 incluirIdentificacion:document.getElementById(`inclId_${i}`)?.checked||false,
+personaFisica:document.getElementById(`personaFisica_${i}`)?.checked||false,
 anexos:anexos
 }}
 
@@ -868,29 +865,31 @@ if(!gen.fechaActa){showToast('Seleccione la fecha del acta','error');return fals
 for(let i=0;i<gen.numCotejos;i++){
 const d=recolectarDatosActa(i);const numActa=gen.numActaInicial+i;
 if(!d.compareciente){showToast(`Nombre del compareciente faltante en acta #${numActa}`,'error');return false}
+if(d.personaFisica)continue;
 if(!d.sociedad){showToast(`Sociedad faltante en acta #${numActa}`,'error');return false}
 if(!d.tipoSociedad){showToast(`Tipo de sociedad faltante en acta #${numActa}`,'error');return false}
 }
 return true}
 
+function togglePersonaFisica(i){const pf=document.getElementById(`personaFisica_${i}`)?.checked;const sec=document.getElementById(`sociedadSection_${i}`);const inc=document.getElementById(`inclIdField_${i}`);if(sec)sec.style.display=pf?'none':'';if(inc)inc.style.display=pf?'none':''}
 function propagarDatosPrimeraActa(campo,valor){
 const gen=recolectarDatosGenerales();
 if(gen.numCotejos<=1)return;
 for(let i=1;i<gen.numCotejos;i++){
 const el=document.getElementById(`${campo}_${i}`);
-if(el){if(campo==='inclId'){el.checked=valor}else{el.value=valor}}
+if(el){if(campo==='inclId'||campo==='personaFisica'){el.checked=valor;if(campo==='personaFisica')togglePersonaFisica(i)}else{el.value=valor}}
 }}
 
 function agregarListenersAutocompletado(){
-const campos=['compareciente','genero','sociedad','tipoSociedad','inclId'];
+const campos=['compareciente','genero','sociedad','tipoSociedad','inclId','personaFisica'];
 campos.forEach(campo=>{
 const el=document.getElementById(`${campo}_0`);
 if(el){
-const evento=(campo==='genero'||campo==='inclId')?'change':'blur';
+const evento=(campo==='genero'||campo==='inclId'||campo==='personaFisica')?'change':'blur';
 el.addEventListener(evento,function(){
-const valor=campo==='inclId'?this.checked:this.value;
+const valor=(campo==='inclId'||campo==='personaFisica')?this.checked:this.value;
 propagarDatosPrimeraActa(campo,valor);
-if(valor&&campo!=='inclId'){showToast(`✓ "${campo==='compareciente'?'Compareciente':campo==='sociedad'?'Sociedad':campo==='tipoSociedad'?'Tipo de sociedad':'Género'}" copiado a todas las actas`)}
+if(valor&&campo!=='inclId'&&campo!=='personaFisica'){showToast(`✓ "${campo==='compareciente'?'Compareciente':campo==='sociedad'?'Sociedad':campo==='tipoSociedad'?'Tipo de sociedad':'Género'}" copiado a todas las actas`)}
 })}})}
 
 function actualizarActas(){
@@ -913,8 +912,10 @@ div.innerHTML=`
 <div class="form-row">
 <div class="field"><label>Nombre completo${i===0?' (se copiará a las demás)':''}</label><input type="text" id="compareciente_${i}" value="${prev.compareciente||''}" placeholder="Ej: Miguel Ángel Buonarroti" required></div>
 <div class="field"><label>Género gramatical${i===0?' (se copiará a las demás)':''}</label><select id="genero_${i}"><option value="F" ${prev.genero==='F'?'selected':''}>Femenino (Licenciada / la solicitante)</option><option value="M" ${prev.genero==='M'?'selected':''}>Masculino (Licenciado / el solicitante)</option></select></div>
-</div></div>
-<div class="sub-section"><h4>🏢 Sociedad que representa</h4>
+</div>
+<div class="checkbox-field" style="margin-top:12px;"><input type="checkbox" id="personaFisica_${i}" ${prev.personaFisica?'checked':''} onchange="togglePersonaFisica(${i})"><label for="personaFisica_${i}">El solicitante es persona física y comparece por propio derecho (sin persona moral)</label></div>
+</div>
+<div class="sub-section" id="sociedadSection_${i}"><h4>🏢 Sociedad que representa</h4>
 <div class="form-row">
 <div class="field"><label>Denominación (nombre)${i===0?' (se copiará a las demás)':''}</label><input type="text" id="sociedad_${i}" value="${prev.sociedad||''}" placeholder="Ej: Patitos" required></div>
 <div class="field"><label>Tipo de sociedad${i===0?' (se copiará a las demás)':''}</label><select id="tipoSociedad_${i}" required><option value="">-- Seleccione tipo de sociedad --</option>${getTiposSociedadOptions(tipoSociedadPrev)}</select></div>
@@ -927,19 +928,20 @@ div.innerHTML=`
 <div class="sep"></div>
 <span style="font-size:.75rem;color:var(--text-dim);align-self:center">Usa **texto** para negritas, *texto* para cursivas</span>
 </div>
-<textarea id="descDoc_${i}" placeholder="Ej: copia simple de **CERTIFICADO ÚNICO DE ZONIFICACIÓN DE USO DE SUELO** con numero de folio 25956-151NLOM26 (dos, cinco, nueve, cinco, seis, guion, uno, cinco, uno, n, l, o, m, dos, seis) de cuatro de septiembre de dos mil veintiséis&#10;&#10;Deje vacío si el documento no se describe">${prev.descripcionDocumento||''}</textarea>
+<textarea id="descDoc_${i}" spellcheck="true" lang="es-MX" placeholder="Ej: copia simple de **CERTIFICADO ÚNICO DE ZONIFICACIÓN DE USO DE SUELO** con numero de folio 25956-151NLOM26 (dos, cinco, nueve, cinco, seis, guion, uno, cinco, uno, n, l, o, m, dos, seis) de cuatro de septiembre de dos mil veintiséis&#10;&#10;Deje vacío si el documento no se describe">${prev.descripcionDocumento||''}</textarea>
 <div class="help-text">Use **texto** para negritas y *texto* para cursivas. Si deja vacío, el acta solo mencionará "COTEJO del DOCUMENTO MERCANTIL ANEXO".</div>
 </div>
 <div class="form-row"><div class="field"><label>Número de hojas del documento</label><input type="number" id="hojas_${i}" min="1" value="${prev.numHojas||1}" required><div class="help-text">Si es 1 se escribirá "una hoja".</div></div></div>
 </div>
 <div class="sub-section"><h4>📎 Documentos Relacionados (Anexos)</h4>
-<div class="checkbox-field"><input type="checkbox" id="inclId_${i}" ${prev.incluirIdentificacion?'checked':''}><label for="inclId_${i}">Incluir identificación del compareciente (genera inciso C.-)</label></div>
+<div class="checkbox-field" id="inclIdField_${i}"><input type="checkbox" id="inclId_${i}" ${prev.incluirIdentificacion?'checked':''}><label for="inclId_${i}">Incluir identificación del compareciente (genera inciso C.-)</label></div>
 <div class="field" style="margin-top:10px"><label>Documentos adicionales</label>
 <div id="anexosContainer_${i}"></div>
 <button class="btn btn-secondary" style="padding:8px 14px;font-size:.8rem;margin-top:6px" onclick="addAnexo(${i})">+ Agregar Anexo</button>
-<div class="help-text">Se agregarán como incisos D.-, E.-, F.-, etc.</div>
+<div class="help-text">Se agregarán como incisos adicionales al acta.</div>
 </div></div>`;
 container.appendChild(div);
+togglePersonaFisica(i);
 if(prev.anexos&&prev.anexos.length>0){prev.anexos.forEach(a=>addAnexo(i,a))}
 }
 agregarListenersAutocompletado();
@@ -950,6 +952,8 @@ const campos=['compareciente','genero','sociedad','tipoSociedad'];
 campos.forEach(c=>{const src=document.getElementById(`${c}_0`);const dst=document.getElementById(`${c}_${idx}`);if(src&&dst)dst.value=src.value});
 const srcId=document.getElementById(`inclId_0`);const dstId=document.getElementById(`inclId_${idx}`);
 if(srcId&&dstId)dstId.checked=srcId.checked;
+const srcPf=document.getElementById(`personaFisica_0`);const dstPf=document.getElementById(`personaFisica_${idx}`);
+if(srcPf&&dstPf){dstPf.checked=srcPf.checked;togglePersonaFisica(idx)};
 showToast(`✓ Datos copiados del Acta 1 al Acta #${idx+1}`);
 }
 
@@ -964,43 +968,49 @@ const ta=document.getElementById(`descDoc_${i}`);const start=ta.selectionStart;c
 const replacement=pre+(selected||'texto')+post;
 ta.value=ta.value.substring(0,start)+replacement+ta.value.substring(end);ta.focus();ta.setSelectionRange(start+pre.length,start+pre.length+(selected||'texto').length)}
 
-function obtenerLetraAnexoIdentificacion(data){return data.incluirIdentificacion?'C':'B'}
+function obtenerLetraAnexoIdentificacion(data){return data.personaFisica?'B':(data.incluirIdentificacion?'C':'B')}
 
 function generarDocumentosRelacionados(data,isHtml=true){
-const{compareciente,genero,sociedad,tipoSociedad,incluirIdentificacion,anexos}=data;
-const tituloProf=(genero==='F'?'LICENCIADA':'LICENCIADO');
-const nombreUpper=compareciente.toUpperCase();
-const sociedadUpper=sociedad.toUpperCase();
-const tipoUpper=tipoSociedad.toUpperCase();
+const{compareciente,genero,sociedad,tipoSociedad,incluirIdentificacion,anexos,personaFisica}=data;
+const tituloProf=personaFisica?(genero==='F'?'SEÑORA':'SEÑOR'):(genero==='F'?'LICENCIADA':'LICENCIADO');
+const nombreUpper=(compareciente||'').toUpperCase();
+const sociedadUpper=(sociedad||'').toUpperCase();
+const tipoUpper=(tipoSociedad||'').toUpperCase();
 const articulo=(genero==='F'?'LA':'EL');
+const articuloDe=(genero==='F'?'DE LA':'DEL');
 const items=[];
 items.push({letra:'A',texto:'DOCUMENTO QUE SE COTEJA;',terminaComa:true});
-items.push({letra:'B',tipo:'B'});
-if(incluirIdentificacion){items.push({letra:'C',texto:'IDENTIFICACIÓN DEL COMPARECIENTE',terminaComa:false})}
-const nextLetters=['D','E','F','G','H','I','J','K','L','M'];
-anexos.forEach((anexo,idx)=>{if(idx<nextLetters.length){items.push({letra:nextLetters[idx],texto:anexo.toUpperCase(),terminaComa:false})}});
+items.push({letra:'B',tipo:'B',personaFisica:!!personaFisica});
+if(!personaFisica&&incluirIdentificacion){items.push({letra:'C',texto:'IDENTIFICACIÓN DEL COMPARECIENTE',terminaComa:false})}
+anexos.forEach((anexo,idx)=>{const letra=String.fromCharCode(65+items.length+idx);if(letra<='Z'){items.push({letra,texto:anexo.toUpperCase(),terminaComa:false})}});
 if(isHtml){
 let html='<p>';
 items.forEach((it,idx)=>{
 if(it.letra==='A'){html+=`<b>A.</b>- DOCUMENTO QUE SE COTEJA; `}
-else if(it.letra==='B'){html+=`<b>B.</b>- DOCUMENTO QUE ACREDITA LA LEGAL EXISTENCIA Y ANTECEDENTES DE \u201c<b>${sociedadUpper}</b>\u201d, <b>${tipoUpper}</b> Y DE LA REPRESENTACIÓN DE <b>${articulo}</b> <b>${tituloProf}</b> <b>${nombreUpper}</b>.`}
+else if(it.letra==='B'){html+=it.personaFisica?`<b>B.</b>- IDENTIFICACIÓN OFICIAL DE ${articuloDe} ${tituloProf} ${nombreUpper}.`:`<b>B.</b>- DOCUMENTO QUE ACREDITA LA LEGAL EXISTENCIA Y ANTECEDENTES DE \u201c<b>${sociedadUpper}</b>\u201d, <b>${tipoUpper}</b> Y DE LA REPRESENTACIÓN DE <b>${articulo}</b> <b>${tituloProf}</b> <b>${nombreUpper}</b>.`}
 else{const puntoFinal=it.terminaComa?';':'.';html+=`<b>${it.letra}.</b>- ${it.texto}${puntoFinal}`}
 if(idx<items.length-1)html+=' '});
 html+='</p>';return html}
 else{return items}}
 
 function generarHTMLActa(data){
-const{numActa,fechaActa,compareciente,genero,sociedad,tipoSociedad,descripcionDocumento,numHojas,numCotejosExpedir,iniciales}=data;
+const{numActa,fechaActa,compareciente,genero,sociedad,tipoSociedad,descripcionDocumento,numHojas,numCotejosExpedir,iniciales,personaFisica}=data;
 const numActaTexto=numeroActaATexto(numActa);const fechaActaTexto=fechaATextoMayusculas(fechaActa);
-const tituloProf=genero==='F'?'licenciada':'licenciado';
-const artSolicitante=genero==='F'?'la':'el';const artSolicitanteA=genero==='F'?'a la':'al';const pronombre=genero==='F'?'la':'lo';
+const tituloProf=personaFisica?(genero==='F'?'señora':'señor'):(genero==='F'?'licenciada':'licenciado');
+const artSolicitante=genero==='F'?'la':'el';const artSolicitanteA=genero==='F'?'a la':'al';const artDeSolicitante=genero==='F'?'de la':'del';const artSolicitanteAL=genero==='F'?'A LA':'AL';const pronombre=genero==='F'?'la':'lo';
 const numHojasTexto=numeroALetrasFem(numHojas);const hojasPlural=numHojas>1?'s':'';
-const numCotejosTexto=numeroALetras(numCotejosExpedir).toUpperCase();const cotejoPlural=numCotejosExpedir>1?'S':'';
+const numCotejosTexto=numCotejosExpedir===1?'UN':numeroALetras(numCotejosExpedir).toUpperCase();const cotejoPlural=numCotejosExpedir>1?'S':'';
 const descHtml=markdownToHtml(descripcionDocumento);
 const letraAnexoId=obtenerLetraAnexoIdentificacion(data);
+const incisoIII=personaFisica?`III.- Que ${artSolicitante} solicitante es una persona física que compareció por propio derecho; `:`III.- Que por ser ${artSolicitante} solicitante una persona moral, me cercioré de que su representante goza de facultades bastantes para solicitar este cotejo, quien manifestó bajo protesta de decir verdad, que las mismas no se encuentran modificadas, limitadas o revocadas de manera alguna; `;
 let parrafoManifiesta='';
+if(personaFisica){
+if(descripcionDocumento&&descripcionDocumento.trim()){parrafoManifiesta=`Que ${artSolicitante} ${tituloProf} <b>${compareciente.toUpperCase()}</b>, por propio derecho, en este acto compareció ante mí a efecto de solicitarme el <b>COTEJO</b> del <b>DOCUMENTO MERCANTIL ANEXO</b>, que manifiesta es ${descHtml}.`}
+else{parrafoManifiesta=`Que ${artSolicitante} ${tituloProf} <b>${compareciente.toUpperCase()}</b>, por propio derecho, en este acto compareció ante mí a efecto de solicitarme el <b>COTEJO</b> del <b>DOCUMENTO MERCANTIL ANEXO</b>.`}
+}else{
 if(descripcionDocumento&&descripcionDocumento.trim()){parrafoManifiesta=`Que ${artSolicitante} ${tituloProf} <b>${compareciente.toUpperCase()}</b> en representación de \u201c<b>${sociedad.toUpperCase()}</b>\u201d, <b>${tipoSociedad.toUpperCase()}</b>, en este acto compareció ante mí a efecto de solicitarme el <b>COTEJO</b> del <b>DOCUMENTO MERCANTIL ANEXO</b>, que manifiesta es ${descHtml}.`}
 else{parrafoManifiesta=`Que ${artSolicitante} ${tituloProf} <b>${compareciente.toUpperCase()}</b> en representación de \u201c<b>${sociedad.toUpperCase()}</b>\u201d, <b>${tipoSociedad.toUpperCase()}</b>, en este acto compareció ante mí a efecto de solicitarme el <b>COTEJO</b> del <b>DOCUMENTO MERCANTIL ANEXO</b>.`}
+}
 const docsRelHtml=generarDocumentosRelacionados(data,true);
 const inicialesHtml=iniciales?`<span class="iniciales-small">${iniciales}</span>`:'';
 const lineaGuiones='<p class="linea-guiones">------------------------------------------------------------------------------------------------------------------------</p>';
@@ -1010,7 +1020,7 @@ return`
 <span class="preview-label acta">ACTA</span>
 <div class="doc-content">
 <p class="titulo-acta"><b>ACTA ${numActaTexto}</b>.${inicialesHtml}---</p>
-<p>En la Ciudad de México, a <b>${fechaActaTexto}</b>, yo, <b>JOSÉ FRANCISCO ALEJANDRO RUIZ ROBLES</b>, corredor público número veintidós de la plaza de la Ciudad de México, y por tratarse de documentación mercantil de ${artSolicitante} solicitante, de la referida en los artículos treinta y tres a cincuenta del Código de Comercio, en relación con el artículo sexto, fracción séptima de la Ley Federal de Correduría Pública; además de los artículos treinta y cuatro, treinta y cinco fracción tercera y treinta y ocho de su Reglamento, hago constar:</p>
+<p>En la Ciudad de México, a <b>${fechaActaTexto}</b>, yo, <b>JOSÉ FRANCISCO ALEJANDRO RUIZ ROBLES</b>, corredor público número veintidós de la plaza de la Ciudad de México, y por tratarse de documentación mercantil ${artDeSolicitante} solicitante, de la referida en los artículos treinta y tres a cincuenta del Código de Comercio, en relación con el artículo sexto, fracción séptima de la Ley Federal de Correduría Pública; además de los artículos treinta y cuatro, treinta y cinco fracción tercera y treinta y ocho de su Reglamento, hago constar:</p>
 ${lineaGuiones}
 <p>${parrafoManifiesta}</p>
 ${lineaGuiones}
@@ -1020,8 +1030,8 @@ ${tituloDocRel}
 ${docsRelHtml}
 ${lineaGuiones}
 <p><b>YO, EL CORREDOR PÚBLICO, HAGO CONSTAR, CERTIFICO Y DOY FE:</b></p>
-<p>I.- Que tuve a la vista el documento en original para su cotejo, mismo que quedó relacionado en el presente instrumento público y que fue agregado en impresión o copia debidamente cotejada con su original; II.- Que no observo en ${artSolicitante} solicitante signos manifiestos de incapacidad natural o civil que le pudiera afectar para solicitar este cotejo, por lo que ${pronombre} considero absolutamente capaz; III.- Que por ser ${artSolicitante} solicitante una persona moral, me cercioré de que su representante goza de facultades bastantes para solicitar este cotejo, quien manifestó bajo protesta de decir verdad, que las mismas no se encuentran modificadas, limitadas o revocadas de manera alguna; IV.– Que enteré ${artSolicitanteA} solicitante de este cotejo del contenido del aviso de privacidad de la correduría pública a mi cargo, en términos de la parte conducente de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares; V.- Que manifestó ser quien ha quedado dicho, mediante la exhibición ante mí de su documento de identidad, mismo que queda relacionado al presente instrumento público en el anexo \u201c<b>${letraAnexoId}</b>\u201d; VI.- Que le he explicado a ${artSolicitante} solicitante el valor, alcance y consecuencias legales de este instrumento, con los que se manifestó conforme, y que también le hice saber el derecho que tiene de leer personalmente el contenido de esta acta, de cuyo contenido se manifestó de acuerdo, por lo que <b>AUTORIZO</b> el presente cotejo el mismo día de su fecha para todos los efectos mercantiles a que haya lugar. <b>DOY FE.</b></p>
-<p><b>EXPIDO</b> \u201c${numCotejosExpedir}\u201d (<b>${numCotejosTexto}</b>) <b>COTEJO${cotejoPlural}</b> A ${artSolicitante.toUpperCase()} SOLICITANTE. <b>DOY FE.</b></p>
+<p>I.- Que tuve a la vista el documento en original para su cotejo, mismo que quedó relacionado en el presente instrumento público y que fue agregado en impresión o copia debidamente cotejada con su original; II.- Que no observo en ${artSolicitante} solicitante signos manifiestos de incapacidad natural o civil que le pudiera afectar para solicitar este cotejo, por lo que ${pronombre} considero absolutamente capaz; ${incisoIII}IV.– Que enteré ${artSolicitanteA} solicitante de este cotejo del contenido del aviso de privacidad de la correduría pública a mi cargo, en términos de la parte conducente de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares; V.- Que manifestó ser quien ha quedado dicho, mediante la exhibición ante mí de su documento de identidad, mismo que queda relacionado al presente instrumento público en el anexo \u201c<b>${letraAnexoId}</b>\u201d; VI.- Que le he explicado ${artSolicitanteA} solicitante el valor, alcance y consecuencias legales de este instrumento, con los que se manifestó conforme, y que también le hice saber el derecho que tiene de leer personalmente el contenido de esta acta, de cuyo contenido se manifestó de acuerdo, por lo que <b>AUTORIZO</b> el presente cotejo el mismo día de su fecha para todos los efectos mercantiles a que haya lugar.</p>
+<p><b>EXPIDO</b> \u201c${numCotejosExpedir}\u201d (<b>${numCotejosTexto}</b>) <b>COTEJO${cotejoPlural}</b> ${artSolicitanteAL} SOLICITANTE. <b>DOY FE.</b></p>
 </div>
 </div>`}
 
@@ -1062,7 +1072,7 @@ syncActasToCalculator(gen);
 function syncActasToCalculator(gen){
 const syncBadge=document.getElementById('syncBadge');
 const syncBadgeText=document.getElementById('syncBadgeText');
-actas=actas.filter(a=>!a.synced);
+actas=actas.filter(a=>!a.synced&&!(a.def&&a.nombre===''));
 for(let i=0;i<gen.numCotejos;i++){
 const datos=recolectarDatosActa(i);
 const numActa=gen.numActaInicial+i;
@@ -1105,13 +1115,15 @@ spacing:{after:0,...LINE_SPACING}})}
 function tabFinal(TextRun,f){return new TextRun({text:`\t`,...f})}
 
 function construirActaWord(data,AlignmentType,TextRun,Paragraph,esPrimeraActa){
-const{numActa,fechaActa,compareciente,genero,sociedad,tipoSociedad,descripcionDocumento,numHojas,numCotejosExpedir,iniciales}=data;
+const{numActa,fechaActa,compareciente,genero,sociedad,tipoSociedad,descripcionDocumento,numHojas,numCotejosExpedir,iniciales,personaFisica}=data;
 const numActaTexto=numeroActaATexto(numActa);const fechaActaTexto=fechaATextoMayusculas(fechaActa);
-const tituloProf=genero==='F'?'licenciada':'licenciado';
-const artSolicitante=genero==='F'?'la':'el';const artSolicitanteA=genero==='F'?'a la':'al';const pronombre=genero==='F'?'la':'lo';
+const tituloProf=personaFisica?(genero==='F'?'señora':'señor'):(genero==='F'?'licenciada':'licenciado');
+const artSolicitante=genero==='F'?'la':'el';const artSolicitanteA=genero==='F'?'a la':'al';const artDeSolicitante=genero==='F'?'de la':'del';const artSolicitanteAL=genero==='F'?'A LA':'AL';const pronombre=genero==='F'?'la':'lo';
+const articuloDe=genero==='F'?'DE LA':'DEL';
 const numHojasTexto=numeroALetrasFem(numHojas);const hojasPlural=numHojas>1?'s':'';
-const numCotejosTexto=numeroALetras(numCotejosExpedir).toUpperCase();const cotejoPlural=numCotejosExpedir>1?'S':'';
+const numCotejosTexto=numCotejosExpedir===1?'UN':numeroALetras(numCotejosExpedir).toUpperCase();const cotejoPlural=numCotejosExpedir>1?'S':'';
 const letraAnexoId=obtenerLetraAnexoIdentificacion(data);
+const incisoIII=personaFisica?`III.- Que ${artSolicitante} solicitante es una persona física que compareció por propio derecho; `:`III.- Que por ser ${artSolicitante} solicitante una persona moral, me cercioré de que su representante goza de facultades bastantes para solicitar este cotejo, quien manifestó bajo protesta de decir verdad, que las mismas no se encuentran modificadas, limitadas o revocadas de manera alguna; `;
 const f={font:FONT,size:SIZE,language:LANG};const fIni={font:FONT,size:SIZE_INICIALES,language:LANG};
 const paragraphs=[];
 
@@ -1135,22 +1147,28 @@ new TextRun({text:`En la Ciudad de México, a `,...f}),
 new TextRun({text:fechaActaTexto,...f,bold:true}),
 new TextRun({text:`, yo, `,...f}),
 new TextRun({text:`JOSÉ FRANCISCO ALEJANDRO RUIZ ROBLES`,...f,bold:true}),
-new TextRun({text:`, corredor público número veintidós de la plaza de la Ciudad de México, y por tratarse de documentación mercantil de ${artSolicitante} solicitante, de la referida en los artículos treinta y tres a cincuenta del Código de Comercio, en relación con el artículo sexto, fracción séptima de la Ley Federal de Correduría Pública; además de los artículos treinta y cuatro, treinta y cinco fracción tercera y treinta y ocho de su Reglamento, hago constar:`,...f}),
+new TextRun({text:`, corredor público número veintidós de la plaza de la Ciudad de México, y por tratarse de documentación mercantil ${artDeSolicitante} solicitante, de la referida en los artículos treinta y tres a cincuenta del Código de Comercio, en relación con el artículo sexto, fracción séptima de la Ley Federal de Correduría Pública; además de los artículos treinta y cuatro, treinta y cinco fracción tercera y treinta y ocho de su Reglamento, hago constar:`,...f}),
 tabFinal(TextRun,f)],
 alignment:AlignmentType.JUSTIFIED,
 spacing:{after:0,...LINE_SPACING}}));
 
 paragraphs.push(crearLineaGuiones(Paragraph,TextRun,f));
 
+const repRuns=personaFisica?[
+new TextRun({text:`, por propio derecho`,...f})
+]:[
+new TextRun({text:` en representación de \u201c`,...f}),
+new TextRun({text:(sociedad||'').toUpperCase(),...f,bold:true}),
+new TextRun({text:`\u201d, `,...f}),
+new TextRun({text:(tipoSociedad||'').toUpperCase(),...f,bold:true})
+];
+
 if(descripcionDocumento&&descripcionDocumento.trim()){
 const descRuns=parseMarkdownToRuns(descripcionDocumento,f);
 const children=[
 new TextRun({text:`Que ${artSolicitante} ${tituloProf} `,...f}),
 new TextRun({text:compareciente.toUpperCase(),...f,bold:true}),
-new TextRun({text:` en representación de \u201c`,...f}),
-new TextRun({text:sociedad.toUpperCase(),...f,bold:true}),
-new TextRun({text:`\u201d, `,...f}),
-new TextRun({text:tipoSociedad.toUpperCase(),...f,bold:true}),
+...repRuns,
 new TextRun({text:`, en este acto compareció ante mí a efecto de solicitarme el `,...f}),
 new TextRun({text:`COTEJO`,...f,bold:true}),
 new TextRun({text:` del `,...f}),
@@ -1164,10 +1182,7 @@ else{
 paragraphs.push(new Paragraph({tabStops:[TAB_STOP_RIGHT_HYPHEN],children:[
 new TextRun({text:`Que ${artSolicitante} ${tituloProf} `,...f}),
 new TextRun({text:compareciente.toUpperCase(),...f,bold:true}),
-new TextRun({text:` en representación de \u201c`,...f}),
-new TextRun({text:sociedad.toUpperCase(),...f,bold:true}),
-new TextRun({text:`\u201d, `,...f}),
-new TextRun({text:tipoSociedad.toUpperCase(),...f,bold:true}),
+...repRuns,
 new TextRun({text:`, en este acto compareció ante mí a efecto de solicitarme el `,...f}),
 new TextRun({text:`COTEJO`,...f,bold:true}),
 new TextRun({text:` del `,...f}),
@@ -1201,17 +1216,22 @@ incisosChildren.push(new TextRun({text:`A`,...f,bold:true}));
 incisosChildren.push(new TextRun({text:`.- DOCUMENTO QUE SE COTEJA;`,...f}))}
 else if(item.letra==='B'){
 incisosChildren.push(new TextRun({text:`B`,...f,bold:true}));
+if(item.personaFisica){
+incisosChildren.push(new TextRun({text:`.- IDENTIFICACIÓN OFICIAL DE ${articuloDe} ${tituloProf.toUpperCase()} `,...f}));
+incisosChildren.push(new TextRun({text:(compareciente||'').toUpperCase(),...f,bold:true}));
+incisosChildren.push(new TextRun({text:`.`,...f}))}
+else{
 incisosChildren.push(new TextRun({text:`.- DOCUMENTO QUE ACREDITA LA LEGAL EXISTENCIA Y ANTECEDENTES DE \u201c`,...f}));
-incisosChildren.push(new TextRun({text:sociedad.toUpperCase(),...f,bold:true}));
+incisosChildren.push(new TextRun({text:(sociedad||'').toUpperCase(),...f,bold:true}));
 incisosChildren.push(new TextRun({text:`\u201d, `,...f}));
-incisosChildren.push(new TextRun({text:tipoSociedad.toUpperCase(),...f,bold:true}));
+incisosChildren.push(new TextRun({text:(tipoSociedad||'').toUpperCase(),...f,bold:true}));
 incisosChildren.push(new TextRun({text:` Y DE LA REPRESENTACIÓN DE `,...f}));
 incisosChildren.push(new TextRun({text:artSolicitante.toUpperCase(),...f,bold:false}));
 incisosChildren.push(new TextRun({text:` `,...f}));
 incisosChildren.push(new TextRun({text:tituloProf.toUpperCase(),...f,bold:true}));
 incisosChildren.push(new TextRun({text:` `,...f}));
-incisosChildren.push(new TextRun({text:compareciente.toUpperCase(),...f,bold:true}));
-incisosChildren.push(new TextRun({text:`.`,...f}))}
+incisosChildren.push(new TextRun({text:(compareciente||'').toUpperCase(),...f,bold:true}));
+incisosChildren.push(new TextRun({text:`.`,...f}))}}
 else{
 const puntoFinal=item.terminaComa?';':'.';
 incisosChildren.push(new TextRun({text:`${item.letra}`,...f,bold:true}));
@@ -1226,12 +1246,11 @@ paragraphs.push(crearLineaGuiones(Paragraph,TextRun,f));
 paragraphs.push(new Paragraph({tabStops:[TAB_STOP_RIGHT_HYPHEN],children:[new TextRun({text:`YO, EL CORREDOR PÚBLICO, HAGO CONSTAR, CERTIFICO Y DOY FE:`,...f,bold:true}),tabFinal(TextRun,f)],spacing:{after:0,...LINE_SPACING}}));
 
 paragraphs.push(new Paragraph({tabStops:[TAB_STOP_RIGHT_HYPHEN],children:[
-new TextRun({text:`I.- Que tuve a la vista el documento en original para su cotejo, mismo que quedó relacionado en el presente instrumento público y que fue agregado en impresión o copia debidamente cotejada con su original; II.- Que no observo en ${artSolicitante} solicitante signos manifiestos de incapacidad natural o civil que le pudiera afectar para solicitar este cotejo, por lo que ${pronombre} considero absolutamente capaz; III.- Que por ser ${artSolicitante} solicitante una persona moral, me cercioré de que su representante goza de facultades bastantes para solicitar este cotejo, quien manifestó bajo protesta de decir verdad, que las mismas no se encuentran modificadas, limitadas o revocadas de manera alguna; IV.– Que enteré ${artSolicitanteA} solicitante de este cotejo del contenido del aviso de privacidad de la correduría pública a mi cargo, en términos de la parte conducente de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares; V.- Que manifestó ser quien ha quedado dicho, mediante la exhibición ante mí de su documento de identidad, mismo que queda relacionado al presente instrumento público en el anexo \u201c`,...f}),
+new TextRun({text:`I.- Que tuve a la vista el documento en original para su cotejo, mismo que quedó relacionado en el presente instrumento público y que fue agregado en impresión o copia debidamente cotejada con su original; II.- Que no observo en ${artSolicitante} solicitante signos manifiestos de incapacidad natural o civil que le pudiera afectar para solicitar este cotejo, por lo que ${pronombre} considero absolutamente capaz; ${incisoIII}IV.– Que enteré ${artSolicitanteA} solicitante de este cotejo del contenido del aviso de privacidad de la correduría pública a mi cargo, en términos de la parte conducente de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares; V.- Que manifestó ser quien ha quedado dicho, mediante la exhibición ante mí de su documento de identidad, mismo que queda relacionado al presente instrumento público en el anexo \u201c`,...f}),
 new TextRun({text:letraAnexoId,...f,bold:true}),
-new TextRun({text:`\u201d; VI.- Que le he explicado a ${artSolicitante} solicitante el valor, alcance y consecuencias legales de este instrumento, con los que se manifestó conforme, y que también le hice saber el derecho que tiene de leer personalmente el contenido de esta acta, de cuyo contenido se manifestó de acuerdo, por lo que `,...f}),
+new TextRun({text:`\u201d; VI.- Que le he explicado ${artSolicitanteA} solicitante el valor, alcance y consecuencias legales de este instrumento, con los que se manifestó conforme, y que también le hice saber el derecho que tiene de leer personalmente el contenido de esta acta, de cuyo contenido se manifestó de acuerdo, por lo que `,...f}),
 new TextRun({text:`AUTORIZO`,...f,bold:true}),
 new TextRun({text:` el presente cotejo el mismo día de su fecha para todos los efectos mercantiles a que haya lugar. `,...f}),
-new TextRun({text:`DOY FE.`,...f,bold:true}),
 tabFinal(TextRun,f)],alignment:AlignmentType.JUSTIFIED,spacing:{after:0,...LINE_SPACING}}));
 
 paragraphs.push(new Paragraph({tabStops:[TAB_STOP_RIGHT_HYPHEN],children:[
@@ -1240,7 +1259,7 @@ new TextRun({text:` \u201c${numCotejosExpedir}\u201d (`,...f}),
 new TextRun({text:numCotejosTexto,...f,bold:true}),
 new TextRun({text:`) `,...f}),
 new TextRun({text:`COTEJO${cotejoPlural}`,...f,bold:true}),
-new TextRun({text:` A ${artSolicitante.toUpperCase()} SOLICITANTE. `,...f}),
+new TextRun({text:` ${artSolicitanteAL} SOLICITANTE. `,...f}),
 new TextRun({text:`DOY FE.`,...f,bold:true}),
 tabFinal(TextRun,f)],alignment:AlignmentType.JUSTIFIED,spacing:{after:0,...LINE_SPACING}}));
 
@@ -1350,7 +1369,7 @@ let calcTimer=null;
 
 function spinValue(inputId,delta){const input=document.getElementById(inputId);const current=parseFloat(input.value)||0;const min=parseFloat(input.min)||0;input.value=Math.max(min,current+delta);scheduleCalc()}
 
-function addActa(){const id=Date.now()+Math.random();actas.push({id,nombre:'',hojas:1,copias:1});renderActas();scheduleCalc()}
+function addActa(esDefecto){const id=Date.now()+Math.random();actas.push({id,nombre:'',hojas:1,copias:1,def:!!esDefecto});renderActas();scheduleCalc()}
 function removeActa(id){actas=actas.filter(a=>a.id!==id);renderActas();scheduleCalc()}
 function updateActa(id,field,value){const a=actas.find(x=>x.id===id);if(a){if(field==='nombre')a.nombre=value;else if(field==='hojas')a.hojas=Math.max(1,parseInt(value)||1);else if(field==='copias')a.copias=Math.max(1,parseInt(value)||1)}scheduleCalc()}
 
@@ -1514,7 +1533,7 @@ showHerramToast('✓ Ticket PDF generado');
 }
 
 document.getElementById('deliveryDate').value=new Date().toISOString().split('T')[0];
-renderActas();addActa();calculate();
+renderActas();addActa(true);calculate();
 
 // ===== HERRAMIENTAS =====
 function switchHerramTab(tabId){document.querySelectorAll('.herram-tab').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.herram-content').forEach(c=>c.classList.remove('active'));document.querySelector(`.herram-tab[data-htab="${tabId}"]`).classList.add('active');document.getElementById('htab-'+tabId).classList.add('active')}
